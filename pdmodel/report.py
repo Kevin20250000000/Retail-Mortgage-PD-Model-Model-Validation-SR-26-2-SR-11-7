@@ -92,6 +92,22 @@ def make_charts(res: ValidationResult, out: Path) -> dict[str, str]:
     ax.set(xlabel="Information value", title="Feature information value")
     ax.legend(loc="lower right")
     charts["iv"] = _save(fig, out / "information_value.png")
+
+    if "stress" in res.tables:
+        st = res.tables["stress"]
+        fig, ax = plt.subplots(figsize=(5.5, 4.5))
+        ax.bar(range(len(st)), st["avg_pd"] * 100, color=[BLUE, ORANGE, "#c53030", "#742a2a"][: len(st)])
+        ax.set_xticks(range(len(st)), [n.replace(" (", "\n(") for n in st.index], fontsize=7)
+        ax.set(ylabel="Average 12-month PD (%)", title="Stress scenarios, most recent book")
+        charts["stress"] = _save(fig, out / "stress_scenarios.png")
+
+        fig, ax = plt.subplots(figsize=(5.5, 4.5))
+        for (du, (grid, pds)), c in zip(res.artefacts["stress_grid"].items(), SERIES, strict=False):
+            ax.plot(grid * 100, pds * 100, color=c, label=f"unemployment +{du:g}pp")
+        ax.set(xlabel="House price growth over 12 months (%)", ylabel="Average PD (%)",
+               title="PD sensitivity to house prices and unemployment")
+        ax.legend(loc="center right")
+        charts["stress_grid"] = _save(fig, out / "stress_sensitivity.png")
     return charts
 
 
@@ -157,6 +173,28 @@ def _findings_section(res: ValidationResult, findings: dict, conclusion: dict | 
     else:
         html_out += "<p>No open findings.</p>"
     return html_out
+
+
+def _stress_section(res: ValidationResult, fig) -> str:
+    head = "<h2>6b. Macro overlay and stress testing</h2>"
+    if "stress" not in res.tables:
+        note = res.artefacts.get("stress_note", "Macro data (UNRATE.csv, HPI_AT_state.csv) not provided.")
+        return head + f"<p>{html.escape(note)}</p>"
+    n, d, y0, y1 = res.artefacts["overlay_fit_info"]
+    book, nb = res.artefacts["stress_book"]
+    return (head + f"<p>Overlay: logit(PIT PD) = c0 + c1&middot;logit(scorecard PD) + c2&middot;du + c3&middot;hpa, "
+            f"fitted on {n:,} loans ({d} defaults), vintages {y0}&ndash;{y1}. du = change in US unemployment "
+            "over the 12-month window (pp); hpa = state house price growth over the window. "
+            "c2, c3 come from the full cycle; c0 is re-anchored on the calibration sample (level_shift), "
+            "because older vintages carry underwriting risk the scorecard does not see.</p>"
+            + _table(res.tables["overlay_coefficients"])
+            + "<h3>Out-of-time: TTC (recalibrated) vs PIT PD with realised macro</h3>"
+            + _table(res.tables["pit_vs_ttc"])
+            + f"<h3>Scenarios applied to {book} ({nb:,} loans)</h3><p>12-month shocks anchored to the Fed 2026 "
+            "severely adverse scenario (unemployment +5.5pp to 10%, house prices &minus;30%).</p>"
+            + _table(res.tables["stress"])
+            + f'<div class="grid">{fig("stress", "Average PD by scenario")}'
+            f'{fig("stress_grid", "PD sensitivity to house prices and unemployment")}</div>')
 
 
 def write_report(res: ValidationResult, out: Path, findings: dict, data_dir: Path | None = None,
@@ -245,6 +283,8 @@ SR 26-2 (formerly SR 11-7): data, conceptual soundness, outcomes analysis, ongoi
 <div><h3>Characteristic stability index by OOT segment</h3>{_table(res.tables['csi'])}</div></div>
 
 <h2>6. Benchmarking</h2>{_table(res.tables['benchmark'])}
+
+{_stress_section(res, fig)}
 
 <h2>7. Findings and validation conclusion</h2>{_findings_section(res, findings, conclusion)}
 

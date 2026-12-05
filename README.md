@@ -61,6 +61,22 @@ The ingest step prints, per vintage: loans, loans kept, defaults, default rate, 
 prepaid and forbearance cases. It checks the file layout first and stops with a clear message
 if Freddie Mac has changed it (edit `pdmodel/freddie/layout.py`).
 
+### Macro overlay and stress testing (optional data)
+
+Also download into `data/raw/`:
+- FRED **UNRATE** (Download → CSV) as `UNRATE.csv`
+- FHFA **All-Transactions House Price Index, States** as `HPI_AT_state.csv`
+- Recommended: Freddie Mac sample files for **2005–2013**. These give the overlay a real
+  downturn (2008) to learn from. The scorecard's development window is unchanged.
+
+The overlay links the scorecard to realised macro conditions:
+`logit(PIT PD) = c0 + c1·logit(scorecard PD) + c2·Δunemployment + c3·state HPA`.
+It is fitted on vintages before 2019 and evaluated out of time. Stress scenarios apply
+12-month shocks anchored to the Fed 2026 severely adverse scenario (unemployment +5.5pp to 10%,
+house prices −30%) to the 2022–23 book. Checks: coefficient signs (MAC-01), downturn coverage
+of the fit sample (MAC-02), PIT O/E by OOT segment, and monotonic scenario PDs (MAC-03).
+Without the macro files, the module is skipped.
+
 ### Default definition
 
 Within the first 12 monthly periods after the first payment date:
@@ -131,6 +147,5 @@ are dropped, and a VIF check was added.
 
 ## Roadmap
 1. Monotonic XGBoost challenger with SHAP
-2. Macro stress testing: state unemployment (FRED) and house prices (FHFA), Fed scenarios
 3. Independent replication of the champion in a separate validation module
 4. SR 26-2-aligned validation report with findings register and approval conclusion

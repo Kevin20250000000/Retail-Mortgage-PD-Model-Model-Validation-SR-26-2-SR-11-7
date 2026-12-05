@@ -102,13 +102,49 @@ def write_fake_vintages(out: Path, years=range(2014, 2024), n_per_year: int = 4_
         (out / f"sample_orig_{year}.txt").write_text("\n".join(orig_lines) + "\n")
         (out / f"sample_perf_{year}.txt").write_text("\n".join(perf_lines) + "\n")
     write_fake_pmms(out)
+    write_fake_macro(out)
+
+
+def fake_unrate(yyyymm: int) -> float:
+    """Stylised US unemployment: crisis peak 2009-10, slow fall, 2020 spike, low after."""
+    y, m = divmod(yyyymm, 100)
+    t = y + (m - 1) / 12
+    if t < 2008:
+        return 4.6
+    if t < 2010:
+        return 4.6 + 5.4 * (t - 2008) / 2
+    if t < 2020:
+        return 10.0 - 6.5 * (t - 2010) / 10
+    if t < 2020.5:
+        return 13.0
+    if t < 2022:
+        return 13.0 - 9.3 * (t - 2020.5) / 1.5
+    return 3.7
+
+
+def write_fake_macro(out: Path) -> None:
+    """UNRATE.csv (FRED format) and HPI_AT_state.csv (FHFA format: no header)."""
+    rows = ["observation_date,UNRATE"]
+    for y in range(2004, 2027):
+        for mth in range(1, 13):
+            rows.append(f"{y}-{mth:02d}-01,{fake_unrate(y * 100 + mth):.1f}")
+    (out / "UNRATE.csv").write_text("\n".join(rows) + "\n")
+    lines = []
+    for i, st in enumerate(STATES):
+        level = 100.0
+        for y in range(2004, 2027):
+            for q in range(1, 5):
+                g = -0.025 if 2007 <= y <= 2010 else 0.012 + 0.002 * (i % 3)
+                level *= 1 + g
+                lines.append(f"{st},{y},{q},{level:.2f}")
+    (out / "HPI_AT_state.csv").write_text("\n".join(lines) + "\n")
 
 
 def write_fake_pmms(out: Path) -> None:
     """Monthly MORTGAGE30US-style CSV (FRED download format) matching the fake rate levels."""
     levels = {2020: 3.2, 2021: 3.0, 2022: 5.2, 2023: 6.7}
     rows = ["observation_date,MORTGAGE30US"]
-    for y in range(2013, 2026):
+    for y in range(2004, 2027):
         for mth in range(1, 13):
             rows.append(f"{y}-{mth:02d}-01,{levels.get(y, 4.2):.2f}")
     (out / "MORTGAGE30US.csv").write_text("\n".join(rows) + "\n")

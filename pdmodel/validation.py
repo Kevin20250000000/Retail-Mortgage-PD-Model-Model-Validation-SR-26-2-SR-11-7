@@ -56,9 +56,12 @@ def load_data(settings: Settings, rng: np.random.Generator, data_dir: Path | Non
     if settings.model.source == "synthetic":
         return generate_synthetic(rng)
     from pdmodel.freddie.ingest import load_processed  # polars only needed for real data
-    from pdmodel.freddie.macro import add_sato
+    from pdmodel.freddie.macro import add_macro, add_sato, macro_files_present
     data_dir = Path(data_dir or DEFAULT_DATA)
-    return add_sato(load_processed(data_dir), Path(raw_dir or data_dir.parent / "raw"))
+    raw_dir = Path(raw_dir or data_dir.parent / "raw")
+    df = add_sato(load_processed(data_dir), raw_dir)
+    # Macro drivers are optional: without UNRATE / state HPI files the stress module is skipped.
+    return add_macro(df, raw_dir) if macro_files_present(raw_dir) else df
 
 
 def run_validation(settings: Settings = SETTINGS, seed: int | None = None,
@@ -72,10 +75,16 @@ def run_validation(settings: Settings = SETTINGS, seed: int | None = None,
     res.artefacts["source"] = cfg.source
 
     # ---------------- Data ----------------
-    problems = validate_schema(df, cfg) if cfg.source == "synthetic" else validate_freddie(df, cfg)
+    # Data checks cover the vintages the scorecard uses; older vintages (if ingested) only
+    # feed the macro overlay.
+    lo = min([cfg.dev[0]] + ([cfg.calib[0]] if cfg.calib else []) + [w[1] for w in cfg.oot])
+    hi = max([cfg.dev[1]] + ([cfg.calib[1]] if cfg.calib else []) + [w[2] for w in cfg.oot])
+    modelled = df[(df[cfg.date_col] >= lo) & (df[cfg.date_col] <= hi)]
+    problems = (validate_schema(modelled, cfg) if cfg.source == "synthetic"
+                else validate_freddie(modelled, cfg))
     res.add("DQ-01", "Data", "Schema and range checks", float(len(problems)),
             "== 0 problems", "GREEN" if not problems else "RED")
-    miss = df[list(cfg.features)].isna().mean().max()
+    miss = modelled[list(cfg.features)].isna().mean().max()
     res.add("DQ-02", "Data", "Max missing share across features", miss,
             "<= 10%", "GREEN" if miss <= 0.10 else "RED")
     samples = split(df, rng, cfg)
@@ -243,4 +252,9 @@ def run_validation(settings: Settings = SETTINGS, seed: int | None = None,
     res.add("BM-01", "Benchmarking", "Challenger AUC minus champion AUC (all OOT)", a_ch - a_champ,
             f"<= {th.challenger_gap_max}",
             "GREEN" if a_ch - a_champ <= th.challenger_gap_max else "AMBER")
+
+    # ---------------- Macro overlay and stress testing ----------------
+    if {"du", "hpa"} <= set(df.columns):
+        from pdmodel.stress import run_stress
+        run_stress(res, df, settings)
     return res

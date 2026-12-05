@@ -37,6 +37,18 @@ class ModelConfig:
         ("fico -40", "fico", -40), ("dti +10", "dti", 10), ("ltv +15", "ltv", 15),
         ("delinq_2y +1", "delinq_2y", 1),
     )
+    # Macro (PIT) overlay: fitted on loans originated in this window (older vintages, e.g.
+    # 2005-2013, are used automatically if ingested; they add the 2008 downturn).
+    macro_fit: tuple[str, str] = ("1999Q1", "2018Q4")
+    # Stress scenarios as 12-month shocks: (name, change in unemployment pp, state HPA).
+    # Anchored to the Fed 2026 severely adverse scenario (unemployment +5.5pp to 10%,
+    # house prices -30% peak to trough); first-year path approximated as +4pp / -20%.
+    scenarios: tuple[tuple[str, float, float], ...] = (
+        ("Baseline", 0.0, 0.03),
+        ("Adverse", 2.5, -0.10),
+        ("Severely adverse (Fed 2026, year 1)", 4.0, -0.20),
+        ("Severely adverse (Fed 2026, full peak)", 5.5, -0.30),
+    )
     n_bins: int = 6
     min_bin_share: float = 0.05
     # Scorecard scaling: 600 points at 50:1 good:bad odds, 20 points to double the odds
@@ -90,6 +102,10 @@ class Thresholds:
     # calibration sample; far from 1 means it is over- or under-confident.
     slope_green: tuple[float, float] = (0.80, 1.25)
     slope_amber: tuple[float, float] = (0.60, 1.50)
+    # Macro overlay: the fit sample should contain a downturn (largest average rise in
+    # unemployment across origination quarters, in pp) for stress sensitivities to be
+    # estimated rather than extrapolated.
+    downturn_du_min: float = 1.5
     # Multicollinearity among model inputs (WoE scale)
     vif_green: float = 5.0
     vif_amber: float = 10.0
