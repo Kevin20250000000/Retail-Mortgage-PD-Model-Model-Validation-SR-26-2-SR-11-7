@@ -27,12 +27,19 @@ runs, with the row-order independence covered by a test.
 | Absolute PD gap is meaningless at a 0.1–0.5% default rate | 2022–23 underestimation passed as green | Replaced with O/E ratio and Jeffreys test |
 | Results changed between identical runs | Parallel ingestion changed row order, so the split changed | Sort by loan id; shuffled-order test |
 | PD level too low after 2017 | O/E 1.4–3.6 before recalibration | Logistic recalibration on 2018 (slope 0.93) |
-| **High:** 2022–23 PD underestimated about 2.5x | O/E 2.50, Jeffreys p < 1e-50 | Origination scorecard has no macro inputs. Macro (PIT) overlay required before any loss-forecasting use |
+| **High:** 2022–23 PD underestimated about 2.5x | O/E 2.50, Jeffreys p < 1e-50 | Macro overlay tested (below): not the cause. Level re-anchored on 2022 |
+| Macro overlay does not explain the gap | PIT O/E 2.30 for 2022–23: low unemployment, rising house prices | Cause is a borrower-population shift in the rate-hiking cycle (SATO CSI 0.42) |
+| **Medium:** unemployment–default link broke under COVID | PIT O/E 0.14 (2019) and 0.42 (2020–21): unemployment spiked, forbearance held defaults down | Overlay approved for relative stress testing only, not PIT forecasting |
+| Remediation test (REM-01) | Re-anchor on 2022, test on 2023: O/E 1.35 (amber) | Residual matches default rate rising 0.36% → 0.48%; re-anchor annually, redevelop at next review |
 | **Medium:** discrimination dropped in pandemic vintages | AUC 0.68 for 2019–21, back to 0.79 for 2022–23 | Documented limitation; monitored separately |
 | Counting forbearance delinquency as default | 2019 default rate would be 2.32% instead of 0.20%, O/E 11, no AUC gain | Supports excluding forbearance and disaster delinquencies (2020 pandemic, 2017 hurricanes) |
 
+**Stress test** (2022–23 book, Fed 2026 severely adverse: unemployment +5.5pp, house prices −30%):
+macro signs correct, fit sample includes the 2008 downturn (MAC-02), scenario PDs rise with severity.
+
 Simulated validation outcome: **approved with conditions**. Intended use is risk ranking at
-origination; the model is not for loss forecasting until the macro overlay exists. See
+origination; PD level re-anchored annually; macro overlay for relative stress testing only.
+Full write-up: [`docs/validation_report.md`](docs/validation_report.md); findings register in
 `baseline/freddie/`.
 
 ## Quick start
@@ -141,11 +148,10 @@ are dropped, and a VIF check was added.
 
 ## Limitations
 - Sample files (50,000 loans per vintage), agency-conforming fixed-rate loans only.
-- Origination scorecard without macro inputs; point-in-time PD drifts with the economy.
+- Origination scorecard; the macro overlay fails PIT forecasting when policy support (forbearance) breaks the unemployment–default link.
 - Binomial tests assume independent defaults; correlated defaults make them over-reject.
 - 12-month PD only: no lifetime PD, LGD or EAD.
 
 ## Roadmap
 1. Monotonic XGBoost challenger with SHAP
-3. Independent replication of the champion in a separate validation module
-4. SR 26-2-aligned validation report with findings register and approval conclusion
+2. Redevelopment on 2019–23 vintages with rate-environment features

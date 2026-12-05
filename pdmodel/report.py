@@ -175,6 +175,14 @@ def _findings_section(res: ValidationResult, findings: dict, conclusion: dict | 
     return html_out
 
 
+def _rem_section(res: ValidationResult) -> str:
+    if "remediation" not in res.tables:
+        return ""
+    return ("<h2>6c. Remediation test: re-anchor PD level on recent data</h2><p>Intercept shifted so the "
+            "average PD matches the observed default rate of the first year of the latest OOT window; "
+            "ranking unchanged. Tested on the following year.</p>" + _table(res.tables["remediation"]))
+
+
 def _stress_section(res: ValidationResult, fig) -> str:
     head = "<h2>6b. Macro overlay and stress testing</h2>"
     if "stress" not in res.tables:
@@ -285,6 +293,7 @@ SR 26-2 (formerly SR 11-7): data, conceptual soundness, outcomes analysis, ongoi
 <h2>6. Benchmarking</h2>{_table(res.tables['benchmark'])}
 
 {_stress_section(res, fig)}
+{_rem_section(res)}
 
 <h2>7. Findings and validation conclusion</h2>{_findings_section(res, findings, conclusion)}
 

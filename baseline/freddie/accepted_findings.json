@@ -1,8 +1,8 @@
 {
   "CAL-OE-oot3_2022_23": {
     "severity": "High",
-    "rationale": "PD underestimated in 2022-23 even after recalibration on 2018 (run 2 before recalibration: O/E 3.6). Origination scorecard has no macro inputs; the rate-hiking cycle raised default rates for loans with the same application profile.",
-    "remediation": "Add a macro-conditioned (PIT) overlay using state unemployment and house prices; until then apply a documented management overlay for any loss-forecasting use.",
+    "rationale": "PD underestimated about 2.5x in 2022-23 after recalibration on 2018. The PIT macro overlay only moves O/E to about 2.3: unemployment was low and house prices rose, so macro does not explain the gap. Evidence points to a borrower-population shift in the rate-hiking cycle (SATO CSI about 0.42).",
+    "remediation": "Re-anchor the PD level on the most recent full year (tested as REM-01: fit on 2022, test on 2023); redevelop with recent vintages and rate-environment features at next model review.",
     "owner": "Model developer",
     "approved_by": "Validator (simulated sign-off)",
     "review_by": "2027-03-31"
@@ -46,5 +46,37 @@
     "owner": "Model developer",
     "approved_by": "Validator (simulated sign-off)",
     "review_by": "2027-06-30"
+  },
+  "MAC-OE-oot1_2019": {
+    "severity": "Medium",
+    "rationale": "Overlay overstates 2019 defaults (O/E about 0.14): the 12-month window of 2019 vintages runs into 2020, when unemployment spiked but forbearance suppressed defaults. The historical unemployment-default link broke under policy support.",
+    "remediation": "Do not use the overlay for point-in-time forecasting; restrict use to relative scenario analysis. Flag policy-support periods in scenario design.",
+    "owner": "Model developer",
+    "approved_by": "Validator (simulated sign-off)",
+    "review_by": "2027-03-31"
+  },
+  "MAC-OE-oot2_2020_21": {
+    "severity": "Medium",
+    "rationale": "Same cause as MAC-OE-oot1_2019 (O/E about 0.42).",
+    "remediation": "See MAC-OE-oot1_2019.",
+    "owner": "Model developer",
+    "approved_by": "Validator (simulated sign-off)",
+    "review_by": "2027-03-31"
+  },
+  "MAC-OE-oot3_2022_23": {
+    "severity": "Medium",
+    "rationale": "Overlay still underestimates 2022-23 (O/E about 2.3 vs 2.5 TTC); the gap is not macro-driven. See CAL-OE-oot3_2022_23.",
+    "remediation": "See CAL-OE-oot3_2022_23.",
+    "owner": "Model developer",
+    "approved_by": "Validator (simulated sign-off)",
+    "review_by": "2027-03-31"
+  },
+  "REM-01": {
+    "severity": "Medium",
+    "rationale": "Re-anchoring the PD level on 2022 cuts the 2023 gap to O/E 1.35 (amber). The residual matches the rise in the observed default rate from 0.36% (2022) to 0.48% (2023): a level fix lags a still-rising default trend.",
+    "remediation": "Re-anchor annually on the latest full year; redevelop with 2019-23 vintages and rate-environment features at next review.",
+    "owner": "Model developer",
+    "approved_by": "Validator (simulated sign-off)",
+    "review_by": "2027-03-31"
   }
 }

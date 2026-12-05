@@ -13,6 +13,7 @@ from typing import Any
 
 import numpy as np
 import pandas as pd
+from scipy.optimize import brentq
 
 from pdmodel import metrics as m
 from pdmodel.config import SETTINGS, Settings, make_rng
@@ -252,6 +253,25 @@ def run_validation(settings: Settings = SETTINGS, seed: int | None = None,
     res.add("BM-01", "Benchmarking", "Challenger AUC minus champion AUC (all OOT)", a_ch - a_champ,
             f"<= {th.challenger_gap_max}",
             "GREEN" if a_ch - a_champ <= th.challenger_gap_max else "AMBER")
+
+    # ---------------- Remediation: re-anchor PD level on recent data ----------------
+    # Last OOT segment split by year: re-anchor the intercept on the first year, test on the last.
+    seg = samples[oot_names[-1]]
+    yr = seg[cfg.date_col].str[:4]
+    if yr.nunique() >= 2:
+        fit_y, test_y = yr.min(), yr.max()
+        z = np.log(np.clip(p[oot_names[-1]], 1e-12, 1) / np.clip(1 - p[oot_names[-1]], 1e-12, 1))
+        f, t = (yr == fit_y).to_numpy(), (yr == test_y).to_numpy()
+        yo = seg[cfg.target].to_numpy()
+        shift = brentq(lambda c: (1 / (1 + np.exp(-(z[f] + c)))).mean() - yo[f].mean(), -10, 10)
+        p_new = 1 / (1 + np.exp(-(z[t] + shift)))
+        oe_before, oe_after = m.oe_ratio(yo[t], np.exp(z[t]) / (1 + np.exp(z[t]))), m.oe_ratio(yo[t], p_new)
+        res.tables["remediation"] = pd.DataFrame(
+            {"O/E before": [oe_before], "O/E after": [oe_after], "AUC": [m.auc(yo[t], p_new)],
+             "intercept shift": [shift]}, index=[f"re-anchored on {fit_y}, tested on {test_y}"])
+        res.add("REM-01", "Outcomes Analysis", f"O/E after re-anchoring PD level on {fit_y} (test {test_y})",
+                oe_after, f"GREEN {th.oe_green[0]}-{th.oe_green[1]}, AMBER {th.oe_amber[0]}-{th.oe_amber[1]}",
+                m.band_status(oe_after, th.oe_green, th.oe_amber))
 
     # ---------------- Macro overlay and stress testing ----------------
     if {"du", "hpa"} <= set(df.columns):
